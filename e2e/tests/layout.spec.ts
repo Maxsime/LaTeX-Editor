@@ -129,23 +129,27 @@ test.describe('workspace layout', () => {
       .filter({ hasText: '\\commandeinconnue' })
       .first();
     const tooltip = page.locator('.cm-tooltip-lint');
+    // CodeMirror closes the bubble when new diagnostics arrive, as those of
+    // LanguageTool may at any moment, and reopens it when the pointer moves:
+    // each attempt hovers again and checks everything.
     await expect(async () => {
       await page.mouse.move(0, 0);
       await range.hover();
-      await expect(tooltip).toBeVisible({ timeout: 2_000 });
-    }).toPass({ timeout: 20_000 });
-    // The bubble says how to fix the error, as the log does.
-    await expect(tooltip).toContainText('La commande \\commandeinconnue n’existe pas');
+      // The bubble says how to fix the error, as the log does.
+      await expect(tooltip).toContainText('La commande \\commandeinconnue n’existe pas', {
+        timeout: 2_000,
+      });
 
-    const bubble = await tooltip.boundingBox();
-    const pane = await page.getByRole('region', { name: 'Compilation et aperçu' }).boundingBox();
-    if (bubble === null || pane === null) throw new Error('bubble or PDF pane not laid out');
-    expect(bubble.x + bubble.width).toBeGreaterThan(pane.x + 20);
-    // Where the bubble covers the PDF pane, the bubble is what shows.
-    const onTop = await page.evaluate(
-      ({ x, y }) => window.document.elementFromPoint(x, y)?.closest('.cm-tooltip') !== null,
-      { x: Math.max(pane.x + 10, bubble.x + 10), y: bubble.y + bubble.height / 2 },
-    );
-    expect(onTop).toBe(true);
+      const bubble = await tooltip.boundingBox({ timeout: 2_000 });
+      const pane = await page.getByRole('region', { name: 'Compilation et aperçu' }).boundingBox();
+      if (bubble === null || pane === null) throw new Error('bubble or PDF pane not laid out');
+      expect(bubble.x + bubble.width).toBeGreaterThan(pane.x + 20);
+      // Where the bubble covers the PDF pane, the bubble is what shows.
+      const onTop = await page.evaluate(
+        ({ x, y }) => window.document.elementFromPoint(x, y)?.closest('.cm-tooltip') !== null,
+        { x: Math.max(pane.x + 10, bubble.x + 10), y: bubble.y + bubble.height / 2 },
+      );
+      expect(onTop).toBe(true);
+    }).toPass({ timeout: 20_000 });
   });
 });
