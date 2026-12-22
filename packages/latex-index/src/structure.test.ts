@@ -46,6 +46,18 @@ describe('scanner', () => {
     expect(reader.group(97)).toBeNull();
   });
 
+  it('stops looking for the end of options and of inline verbatim', () => {
+    const names = (text: string) => [...scanCommands(text)].map((token) => token.name);
+    // Read normally, the verbatim environment hides its label.
+    const options = (count: number) =>
+      `${'\\lstinline['.repeat(count)}\n\\begin{verbatim}\\label{a}\\end{verbatim}`;
+    expect(names(options(3))).toEqual(['begin', 'end']);
+    expect(names(options(100))).toEqual(['begin', 'label', 'end']);
+    const inline = (length: number) => `\\verb|${'x'.repeat(length)}|\\label{a}\n\\label{b}`;
+    expect(names(inline(1000))).toEqual(['label', 'label']);
+    expect(names(inline(20_000))).toEqual(['label']);
+  });
+
   it('maps offsets to lines', () => {
     const lines = new LineIndex('a\nbc\n\nd');
     expect([0, 1, 2, 4, 5, 6].map((offset) => lines.lineOf(offset))).toEqual([1, 1, 2, 2, 3, 4]);
@@ -171,28 +183,27 @@ describe('extractStructure', () => {
     expect(performance.now() - started).toBeLessThan(500);
   });
 
+  // The end of a group is searched to the end of the file. The characters read
+  // are counted rather than timed: a loaded CI runner is ten times slower.
   it.each([
-    ['headings never closed', '\\section{'],
-    ['options never closed', '\\lstinline['],
-    ['inline verbatim on one line', '\\verb|'],
-    ['groups hidden from each other', '\\verb|%|\\label{\n'],
-    ['nested headings', '\\section{', '}'],
-    ['labels in one title', '\\label{', '', '\\section{', '}'],
-  ])(
-    'reads a hostile megabyte in a few seconds: %s',
-    (_case, open, close = '', before = '', after = '') => {
-      const count = Math.floor(1_000_000 / (open.length + close.length));
-      const started = performance.now();
-      extractStructure(before + open.repeat(count) + close.repeat(count) + after);
-      // About 0.2 s; minutes before the characters read were counted.
-      expect(performance.now() - started).toBeLessThan(5000);
-    },
-  );
+    ['headings that never close', (count: number) => '\\section{'.repeat(count)],
+    ['definitions that never close', (count: number) => '\\def\\a{'.repeat(count)],
+    ['options that never close', (count: number) => '\\bibitem['.repeat(count)],
+    ['nested headings', (count: number) => '\\section{'.repeat(count) + '}'.repeat(count)],
+  ])('stops reading a file made of %s', (_case, hostile) => {
+    const labels = (count: number) => extractStructure(`${hostile(count)}\\label{last}`).labels;
+    expect(labels(3)).toEqual([{ name: 'last', line: 1 }]);
+    expect(labels(100)).toEqual([]);
+  });
 });
 
 describe('plainTitle', () => {
   it('strips markup', () => {
     expect(plainTitle('\\textbf{Bold}\\\\ and \\& {x}')).toBe('Bold and & x');
+  });
+
+  it('cuts a title too long to be one', () => {
+    expect(plainTitle('x'.repeat(5000))).toHaveLength(2000);
   });
 
   it('collects bibitems and labels given as options', () => {
