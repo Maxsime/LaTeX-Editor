@@ -45,8 +45,14 @@ export interface AssistantResult {
   usage: TokenUsage;
   /** Version of the system prompt used, for the usage log. */
   promptId: string;
-  /** The bound that ended the request while the model still had tools to call, if any. */
-  limit: 'steps' | 'tokens' | null;
+  /**
+   * The bound that ended the request before the model was done, if any: `steps` or
+   * `tokens` while it still had tools to call, `output` when its last answer was cut
+   * short by the output limit.
+   */
+  limit: 'steps' | 'tokens' | 'output' | null;
+  /** The provider declined to answer, possibly in the middle: `text` may be partial. */
+  refused: boolean;
 }
 
 export const DEFAULT_MAX_STEPS = 8;
@@ -174,10 +180,13 @@ export async function runAssistant(request: AssistantRequest): Promise<Assistant
   const usage = await result.usage;
   const steps = await result.steps;
   // A last step that still called tools was cut short by a bound, not finished.
-  const cut = steps.at(-1)?.finishReason === 'tool-calls';
+  const finishReason = steps.at(-1)?.finishReason;
+  const cut = finishReason === 'tool-calls';
   const total = numberOf(usage.inputTokens) + numberOf(usage.outputTokens);
   const limit = !cut
-    ? null
+    ? finishReason === 'length'
+      ? 'output'
+      : null
     : request.maxTotalTokens !== undefined && total >= request.maxTotalTokens
       ? 'tokens'
       : 'steps';
@@ -190,5 +199,6 @@ export async function runAssistant(request: AssistantRequest): Promise<Assistant
     },
     promptId: prompt.id,
     limit,
+    refused: finishReason === 'content-filter',
   };
 }

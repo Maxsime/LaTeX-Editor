@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { buildContext, contextBudget, type ProjectSummary, windowAround } from './context.js';
 import { estimateCost } from './cost.js';
-import { capabilitiesOf, UNKNOWN_MODEL_CAPABILITIES } from './models.js';
+import { capabilitiesOf, maxOutputTokensFor, UNKNOWN_MODEL_CAPABILITIES } from './models.js';
 import { fencedBlocks, generatedCode, inlineReplacement, standaloneDocument } from './output.js';
 import { PROMPT_FILES, systemPrompt } from './prompts.js';
 
@@ -20,6 +20,20 @@ describe('capabilitiesOf', () => {
   it('falls back to prudent defaults, which the instance may override', () => {
     expect(capabilitiesOf('openai-compatible', 'qwen2.5:7b')).toEqual(UNKNOWN_MODEL_CAPABILITIES);
     expect(capabilitiesOf('openai-compatible', 'qwen2.5:7b', { vision: true }).vision).toBe(true);
+  });
+});
+
+describe('maxOutputTokensFor', () => {
+  it('leaves room for the thinking of the models that think', () => {
+    expect(maxOutputTokensFor('anthropic', 'claude-opus-5-6', 4096)).toBe(28_096);
+    expect(maxOutputTokensFor('anthropic', 'claude-haiku-5-5-20260901', 4096)).toBe(28_096);
+    expect(maxOutputTokensFor('anthropic', 'claude-sonnet-4-5', 4096)).toBe(4096);
+    expect(maxOutputTokensFor('anthropic', 'claude-3-5-sonnet-20241022', 4096)).toBe(4096);
+    expect(maxOutputTokensFor('openai-compatible', 'claude-opus-5-6', 4096)).toBe(4096);
+    expect(maxOutputTokensFor('openai', 'gpt-5.2', 4096)).toBe(28_096);
+    expect(maxOutputTokensFor('openai', 'o3-mini', 4096)).toBe(28_096);
+    expect(maxOutputTokensFor('openai', 'gpt-4o', 4096)).toBe(4096);
+    expect(maxOutputTokensFor('mistral', 'mistral-large-latest', 4096)).toBe(4096);
   });
 });
 

@@ -45,6 +45,25 @@ const RULES: CapabilityRule[] = [
   },
 ];
 
+/** Models that think before they answer: Claude from version 5 on, OpenAI's o series and GPT-5 on. */
+const THINKING: Partial<Record<AiProvider, RegExp>> = {
+  anthropic: /^claude-[a-z]+-([5-9]|\d{2})(?!\d)/,
+  openai: /^(o\d|gpt-([5-9]|\d{2}))(?!\d)/,
+};
+
+/**
+ * Cap on the output of one model call. `answerTokens` is what the answer needs;
+ * for a model that thinks, its thinking counts in the same limit and may use it
+ * up before the first word, so the cap leaves room for both.
+ */
+export function maxOutputTokensFor(
+  provider: AiProvider,
+  model: string,
+  answerTokens: number,
+): number {
+  return THINKING[provider]?.test(model) === true ? answerTokens + 24_000 : answerTokens;
+}
+
 /**
  * Capabilities of a model (SPEC §6.8), from a table of known families, then
  * the instance's overrides, then prudent defaults.

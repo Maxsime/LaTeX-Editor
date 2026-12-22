@@ -7,6 +7,7 @@ import {
   generatedCode,
   inlineReplacement,
   loggableProviderError,
+  maxOutputTokensFor,
   type ProjectSummary,
   runAssistant,
   standaloneDocument,
@@ -39,10 +40,11 @@ import type { ResolvedModel } from './settings.js';
 import { compileSnippet } from './snippets.js';
 import { type AiStore, newId } from './store.js';
 
-/** Longest a request may run, model calls and tools included. */
-const REQUEST_TIMEOUT_MS = 120_000;
-/** An agent reads, edits and compiles over many steps. */
-const AGENT_TIMEOUT_MS = 600_000;
+/**
+ * Longest a request may run, model calls and tools included. A model that thinks can
+ * take minutes to use its output limit; the user may stop it at any time.
+ */
+const REQUEST_TIMEOUT_MS = 600_000;
 
 const READ_TOOLS: AiToolName[] = ['list_files', 'read_file', 'search_project', 'get_outline'];
 const CHAT_TOOLS: AiToolName[] = [
@@ -279,10 +281,7 @@ export async function runChat(options: ChatOptions): Promise<void> {
             ? [...CHAT_TOOLS, 'propose_changes' as const]
             : CHAT_TOOLS;
 
-  const signal = AbortSignal.any([
-    options.signal,
-    AbortSignal.timeout(agent ? AGENT_TIMEOUT_MS : REQUEST_TIMEOUT_MS),
-  ]);
+  const signal = AbortSignal.any([options.signal, AbortSignal.timeout(REQUEST_TIMEOUT_MS)]);
   let result;
   try {
     result = await runAssistant({
@@ -295,7 +294,11 @@ export async function runChat(options: ChatOptions): Promise<void> {
       image: body.image,
       tools: names.length === 0 ? undefined : { host, names },
       abortSignal: signal,
-      maxOutputTokens: body.mode === 'chat' || body.mode === 'fix' ? 4096 : 8192,
+      maxOutputTokens: maxOutputTokensFor(
+        model.config.provider,
+        model.config.model,
+        body.mode === 'chat' || body.mode === 'fix' ? 4096 : 8192,
+      ),
       ...(agent
         ? {
             maxSteps: AGENT_MAX_STEPS,
@@ -317,8 +320,8 @@ export async function runChat(options: ChatOptions): Promise<void> {
     return;
   }
 
-  if (draft !== undefined && result.limit !== null) {
-    // Out of steps or tokens: the work done so far is not lost, the user still decides.
+  if (draft !== undefined && (result.limit !== null || result.refused)) {
+    // Stopped before the end: the work done so far is not lost, the user still decides.
     if (!draft.submitted && draft.changedPaths().length > 0) {
       await host.submitChanges().catch((error: unknown) => {
         logger.info(
@@ -327,11 +330,19 @@ export async function runChat(options: ChatOptions): Promise<void> {
         );
       });
     }
-    logger.info({ projectId: project.id, limit: result.limit }, 'agent stopped at its limit');
-    send({ type: 'error', code: 'AI_AGENT_LIMIT' });
+    logger.info(
+      { projectId: project.id, limit: result.limit, refused: result.refused },
+      'agent stopped before its end',
+    );
+    if (!result.refused) send({ type: 'error', code: 'AI_AGENT_LIMIT' });
   }
 
-  if (body.mode === 'inline' && current !== undefined && selection !== undefined) {
+  // A replacement or a snippet cut in the middle would drop the user's text or not compile.
+  const partial = result.refused || result.limit === 'output';
+  if (result.refused) send({ type: 'error', code: 'AI_REFUSED' });
+  else if (partial && draft === undefined) send({ type: 'error', code: 'AI_TRUNCATED' });
+
+  if (!partial && body.mode === 'inline' && current !== undefined && selection !== undefined) {
     const replacement = inlineReplacement(result.text);
     if (replacement === null) {
       send({ type: 'error', code: 'AI_BAD_RESPONSE' });
@@ -364,7 +375,7 @@ export async function runChat(options: ChatOptions): Promise<void> {
     }
   }
 
-  if (body.mode === 'generate' || body.mode === 'image') {
+  if (!partial && (body.mode === 'generate' || body.mode === 'image')) {
     const generated = generatedCode(result.text);
     if (generated === null) {
       send({ type: 'error', code: 'AI_BAD_RESPONSE' });

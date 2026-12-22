@@ -1,4 +1,4 @@
-import { readGroup, scanCommands, skipOptionals, skipSpaces } from './scanner.js';
+import { GroupReader, scanCommands, skipSpaces } from './scanner.js';
 
 /** Commands whose argument is a list of labels (`\cref{a,b}`). */
 export const REFERENCE_COMMANDS: ReadonlySet<string> = new Set([
@@ -102,6 +102,7 @@ function keysOf(content: string, offset: number): { key: string; from: number; t
  * commands (`\cites[pre][post]{a}[post]{b}`) contribute every group.
  */
 export function extractKeyUses(text: string): KeyUse[] {
+  const reader = new GroupReader(text);
   const uses: KeyUse[] = [];
   for (const token of scanCommands(text)) {
     const reference = REFERENCE_COMMANDS.has(token.name);
@@ -112,12 +113,12 @@ export function extractKeyUses(text: string): KeyUse[] {
     let position = token.end;
     for (;;) {
       // Pre- and postnotes; `\cites` also takes one `(...)` multiprenote.
-      position = skipOptionals(text, position).end;
+      position = reader.optionals(position).end;
       if (many) {
-        const prenote = readGroup(text, position, '(', ')');
-        if (prenote !== null) position = skipOptionals(text, prenote.end).end;
+        const prenote = reader.group(position, '(', ')');
+        if (prenote !== null) position = reader.optionals(prenote.end).end;
       }
-      const group = readGroup(text, position);
+      const group = reader.group(position);
       if (group === null) break;
       for (const key of keysOf(group.content, group.start + 1)) {
         uses.push({ kind, command: token.name, ...key });
@@ -149,26 +150,27 @@ const DEFINITION_GROUPS: Readonly<Record<string, number>> = {
 };
 
 /** Offset just after a definition, so that its body is not linted as document text. */
-function definitionEnd(text: string, name: string, from: number): number {
+function definitionEnd(reader: GroupReader, name: string, from: number): number {
+  const { text } = reader;
   if (name === 'def' || name === 'gdef' || name === 'edef' || name === 'xdef') {
     // \def\name#1#2{body}: the parameter text runs up to the body's brace.
     const brace = text.indexOf('{', from);
-    const body = brace === -1 ? null : readGroup(text, brace);
+    const body = brace === -1 ? null : reader.group(brace);
     return body?.end ?? from;
   }
   const groups = DEFINITION_GROUPS[name];
   if (groups === undefined) return from;
   // The defined name, as a group or a bare control sequence.
   let position = skipSpaces(text, from);
-  const nameGroup = readGroup(text, position);
+  const nameGroup = reader.group(position);
   if (nameGroup !== null) position = nameGroup.end;
   else {
     const match = /^\\[a-zA-Z@]+/.exec(text.slice(position, position + 200));
     position += match?.[0].length ?? 0;
   }
   for (let index = 0; index < groups; index += 1) {
-    position = skipOptionals(text, position).end;
-    const group = readGroup(text, position);
+    position = reader.optionals(position).end;
+    const group = reader.group(position);
     if (group === null) break;
     position = group.end;
   }
@@ -210,16 +212,17 @@ interface OpenEnvironment {
 }
 
 function environmentIssues(text: string): LintIssue[] {
+  const reader = new GroupReader(text);
   const issues: LintIssue[] = [];
   const stack: OpenEnvironment[] = [];
   let skipUntil = 0;
   for (const token of scanCommands(text)) {
     if (token.start < skipUntil) continue;
     if (token.name !== 'begin' && token.name !== 'end') {
-      skipUntil = Math.max(skipUntil, definitionEnd(text, token.name, token.end));
+      skipUntil = Math.max(skipUntil, definitionEnd(reader, token.name, token.end));
       continue;
     }
-    const group = readGroup(text, token.end);
+    const group = reader.group(token.end);
     if (group === null) continue;
     const name = group.content.trim();
     const range = { from: token.start, to: group.end };
@@ -271,10 +274,11 @@ function environmentIssues(text: string): LintIssue[] {
 }
 
 function labelIssues(text: string, context: LintContext): LintIssue[] {
+  const reader = new GroupReader(text);
   const issues: LintIssue[] = [];
   for (const token of scanCommands(text)) {
     if (token.name !== 'label') continue;
-    const group = readGroup(text, token.end);
+    const group = reader.group(token.end);
     const name = group?.content.trim() ?? '';
     if (group === null || name === '') continue;
     if ((context.labelCounts.get(name) ?? 0) > 1) {

@@ -20,8 +20,13 @@ overrides:
   # ReDoS in glob patterns: archiver-utils (testcontainers) pins glob 10, ESLint and
   # typescript-eslint minimatch 10, with no release on the fixed majors yet. They only
   # use glob.sync, new Minimatch().match and minimatch(), unchanged in these majors.
-  'glob@>=9.0.0 <14.0.2': 14.0.3
-  'minimatch@>=7.0.0 <11.0.1': 11.0.2
+  'glob@>=9.0.0 <14.0.6': '>=14.0.6 <15'
+  'minimatch@>=7.0.0 <11.0.8': '>=11.0.8 <12'
+  # Command injection on Windows (GHSA of November 2026), reached through ESLint only.
+  'cross-spawn@>=7.0.0 <7.1.1': '>=7.1.1 <8'
+  # ReDoS in version ranges, through bullmq and the lint tooling.
+  'semver@>=7.0.0 <7.8.6': '>=7.8.6 <8'
+  'semver@>=6.0.0 <6.3.2': '>=6.3.2 <7'
 
 # Advisories accepted by the maintainer, each with no fixed release and reached only
 # through development tooling (docs/decisions.md). Remove one as soon as a fix ships.

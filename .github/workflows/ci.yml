@@ -23,7 +23,7 @@ jobs:
         with:
           # No job pushes: the token is not left in .git/config for later steps.
           persist-credentials: false
-      - uses: pnpm/action-setup@ea17c68df8912ef543352723c149a84f56e3d413 # v6.1.0
+      - uses: pnpm/action-setup@73e46992e05b19abd31f2f3c20e0e7370d762115 # v6.1.1
       - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
         with:
           node-version-file: .nvmrc
@@ -42,7 +42,7 @@ jobs:
         with:
           # No job pushes: the token is not left in .git/config for later steps.
           persist-credentials: false
-      - uses: pnpm/action-setup@ea17c68df8912ef543352723c149a84f56e3d413 # v6.1.0
+      - uses: pnpm/action-setup@73e46992e05b19abd31f2f3c20e0e7370d762115 # v6.1.1
       # No dependency cache: the audit reads the lockfile only, and an empty store
       # would make the cache step fail the job. setup-node v5 enables the cache
       # on its own when package.json names a package manager, hence the flag.
@@ -137,7 +137,7 @@ jobs:
           elapsed=$(( $(date +%s) - INSTALL_STARTED ))
           echo "Installation from a clean clone: $((elapsed / 60)) min $((elapsed % 60)) s" | tee -a "$GITHUB_STEP_SUMMARY"
           test "$elapsed" -le 900
-      - uses: pnpm/action-setup@ea17c68df8912ef543352723c149a84f56e3d413 # v6.1.0
+      - uses: pnpm/action-setup@73e46992e05b19abd31f2f3c20e0e7370d762115 # v6.1.1
       - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
         with:
           node-version-file: .nvmrc

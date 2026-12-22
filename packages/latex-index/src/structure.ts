@@ -1,4 +1,4 @@
-import { LineIndex, readGroup, scanCommands, skipOptionals, skipSpaces } from './scanner.js';
+import { GroupReader, LineIndex, scanCommands, skipSpaces } from './scanner.js';
 
 export const headingLevels = [
   'part',
@@ -56,8 +56,8 @@ export interface DefinedCommand {
 /** Longest macro body kept for previews; longer ones are package-like code. */
 const MAX_DEFINITION = 1000;
 
-function bodyOf(text: string, from: number): string | undefined {
-  const body = readGroup(text, from);
+function bodyOf(reader: GroupReader, from: number): string | undefined {
+  const body = reader.group(from);
   return body === null || body.content.length > MAX_DEFINITION ? undefined : body.content;
 }
 
@@ -142,12 +142,16 @@ const IMPORT_COMMANDS = new Set([
   'includefrom',
 ]);
 
+/** Longest title read; the expressions below are slow on unclosed braces. */
+const MAX_TITLE = 2000;
+
 /**
  * Turns a sectioning argument into display text: drops `\label`, keeps the
  * arguments of formatting commands, removes braces and collapses spaces.
  */
 export function plainTitle(raw: string): string {
   return raw
+    .slice(0, MAX_TITLE)
     .replace(/\\label\s*\{[^}]*\}/g, '')
     .replace(/\\(?:\\|newline)/g, ' ')
     .replace(/\\([%&#$_{}])/g, '$1')
@@ -183,8 +187,9 @@ function countSignature(spec: string): { args: number; optional: boolean } {
 }
 
 /** Reads the command name defined by `\newcommand{\foo}` or `\newcommand\foo`. */
-function definedName(text: string, from: number): { name: string; end: number } | null {
-  const group = readGroup(text, from);
+function definedName(reader: GroupReader, from: number): { name: string; end: number } | null {
+  const { text } = reader;
+  const group = reader.group(from);
   if (group !== null) {
     const match = /^\s*\\([a-zA-Z@]+)\s*$/.exec(group.content);
     return match?.[1] === undefined ? null : { name: match[1], end: group.end };
@@ -206,6 +211,7 @@ function optionLabels(options: string): string[] {
 
 /** Extracts headings, labels, definitions and file references from one source file. */
 export function extractStructure(text: string): Structure {
+  const reader = new GroupReader(text);
   const lines = new LineIndex(text);
   const structure: Structure = {
     headings: [],
@@ -221,8 +227,8 @@ export function extractStructure(text: string): Structure {
     const line = lines.lineOf(start);
 
     if (SECTION_COMMANDS.has(name)) {
-      const { end: afterOptional } = skipOptionals(text, end);
-      const title = readGroup(text, afterOptional);
+      const { end: afterOptional } = reader.optionals(end);
+      const title = reader.group(afterOptional);
       if (title !== null) {
         structure.headings.push({
           // The set holds exactly the non-frame heading levels.
@@ -238,18 +244,18 @@ export function extractStructure(text: string): Structure {
 
     switch (name) {
       case 'begin': {
-        const environment = readGroup(text, end);
+        const environment = reader.group(end);
         if (environment === null) break;
         // Listings and floats from some packages take their label as an option.
-        const options = skipOptionals(text, environment.end).optionals;
+        const options = reader.optionals(environment.end).optionals;
         for (const name of options.flatMap(optionLabels)) structure.labels.push({ name, line });
         if (environment.content !== 'frame') break;
         // \begin{frame}<overlay>[options]{title}
         let position = environment.end;
-        const overlay = readGroup(text, position, '<', '>');
+        const overlay = reader.group(position, '<', '>');
         if (overlay !== null) position = overlay.end;
-        position = skipOptionals(text, position).end;
-        const title = text[skipSpaces(text, position)] === '{' ? readGroup(text, position) : null;
+        position = reader.optionals(position).end;
+        const title = text[skipSpaces(text, position)] === '{' ? reader.group(position) : null;
         structure.headings.push({
           level: 'frame',
           title: title === null ? '' : plainTitle(title.content),
@@ -261,26 +267,26 @@ export function extractStructure(text: string): Structure {
       }
       case 'frametitle': {
         const last = structure.headings.at(-1);
-        const title = readGroup(text, skipOptionals(text, end).end);
+        const title = reader.group(reader.optionals(end).end);
         if (last?.level === 'frame' && last.title === '' && title !== null) {
           last.title = plainTitle(title.content);
         }
         break;
       }
       case 'lstinputlisting': {
-        const options = skipOptionals(text, end).optionals;
+        const options = reader.optionals(end).optionals;
         for (const name of options.flatMap(optionLabels)) structure.labels.push({ name, line });
         break;
       }
       case 'bibitem': {
-        const key = readGroup(text, skipOptionals(text, end).end);
+        const key = reader.group(reader.optionals(end).end);
         if (key !== null && key.content.trim() !== '') {
           structure.bibitems.push({ name: key.content.trim(), line });
         }
         break;
       }
       case 'label': {
-        const label = readGroup(text, end);
+        const label = reader.group(end);
         if (label !== null && label.content.trim() !== '') {
           structure.labels.push({ name: label.content.trim(), line });
         }
@@ -292,7 +298,7 @@ export function extractStructure(text: string): Structure {
       case 'xdef': {
         const match = /^\s*\\([a-zA-Z@]+)((?:#\d)*)/.exec(text.slice(end, end + 200));
         if (match?.[1] !== undefined) {
-          const definition = bodyOf(text, end + match[0].length);
+          const definition = bodyOf(reader, end + match[0].length);
           structure.commands.push({
             name: match[1],
             args: (match[2] ?? '').length / 2,
@@ -305,9 +311,9 @@ export function extractStructure(text: string): Structure {
       }
       case 'DeclareMathOperator': {
         // The starred form puts limits under the operator, like \lim.
-        const defined = definedName(text, end);
+        const defined = definedName(reader, end);
         if (defined !== null) {
-          const body = bodyOf(text, defined.end);
+          const body = bodyOf(reader, defined.end);
           structure.commands.push({
             name: defined.name,
             args: 0,
@@ -321,14 +327,14 @@ export function extractStructure(text: string): Structure {
         break;
       }
       case 'newtheorem': {
-        const environment = readGroup(text, end);
+        const environment = reader.group(end);
         if (environment !== null) {
           structure.environments.push({ name: environment.content.trim(), args: 1, line });
         }
         break;
       }
       case 'bibliography': {
-        const list = readGroup(text, end);
+        const list = reader.group(end);
         for (const entry of list?.content.split(',') ?? []) {
           if (entry.trim() !== '') {
             structure.includes.push({
@@ -346,11 +352,11 @@ export function extractStructure(text: string): Structure {
     }
 
     if (COMMAND_DEFINITIONS.has(name)) {
-      const defined = definedName(text, end);
+      const defined = definedName(reader, end);
       if (defined === null) continue;
-      const { optionals, end: bodyStart } = skipOptionals(text, defined.end);
+      const { optionals, end: bodyStart } = reader.optionals(defined.end);
       const args = Number.parseInt(optionals[0] ?? '0', 10);
-      const definition = optionals.length > 1 ? undefined : bodyOf(text, bodyStart);
+      const definition = optionals.length > 1 ? undefined : bodyOf(reader, bodyStart);
       structure.commands.push({
         name: defined.name,
         args: Number.isNaN(args) ? 0 : args,
@@ -359,15 +365,15 @@ export function extractStructure(text: string): Structure {
         ...(definition === undefined ? {} : { definition }),
       });
     } else if (DOCUMENT_COMMANDS.has(name)) {
-      const defined = definedName(text, end);
-      const spec = defined === null ? null : readGroup(text, defined.end);
+      const defined = definedName(reader, end);
+      const spec = defined === null ? null : reader.group(defined.end);
       if (defined !== null && spec !== null) {
         structure.commands.push({ name: defined.name, ...countSignature(spec.content), line });
       }
     } else if (ENVIRONMENT_DEFINITIONS.has(name)) {
-      const environment = readGroup(text, end);
+      const environment = reader.group(end);
       if (environment === null) continue;
-      const { optionals } = skipOptionals(text, environment.end);
+      const { optionals } = reader.optionals(environment.end);
       const args = Number.parseInt(optionals[0] ?? '0', 10);
       structure.environments.push({
         name: environment.content.trim(),
@@ -375,8 +381,8 @@ export function extractStructure(text: string): Structure {
         line,
       });
     } else if (DOCUMENT_ENVIRONMENTS.has(name)) {
-      const environment = readGroup(text, end);
-      const spec = environment === null ? null : readGroup(text, environment.end);
+      const environment = reader.group(end);
+      const spec = environment === null ? null : reader.group(environment.end);
       if (environment !== null && spec !== null) {
         structure.environments.push({
           name: environment.content.trim(),
@@ -385,14 +391,14 @@ export function extractStructure(text: string): Structure {
         });
       }
     } else if (name in PATH_COMMANDS) {
-      const target = readGroup(text, skipOptionals(text, end).end);
+      const target = reader.group(reader.optionals(end).end);
       const kind = PATH_COMMANDS[name];
       if (target !== null && kind !== undefined && target.content.trim() !== '') {
         structure.includes.push({ kind, path: target.content.trim(), line, offset: start });
       }
     } else if (IMPORT_COMMANDS.has(name)) {
-      const directory = readGroup(text, end);
-      const file = directory === null ? null : readGroup(text, directory.end);
+      const directory = reader.group(end);
+      const file = directory === null ? null : reader.group(directory.end);
       if (directory !== null && file !== null) {
         structure.includes.push({
           kind: 'import',

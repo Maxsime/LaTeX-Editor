@@ -1,5 +1,6 @@
 import { readFileSync } from 'node:fs';
 import { checkBibtex } from '@galley/latex-index';
+import { createLogger } from '@galley/shared/node';
 import { describe, expect, it } from 'vitest';
 import { entriesFromBibtex, entryFromReference } from './import.js';
 import { asciiFold, buildKey, freeKey, unknownKeyTokens } from './keys.js';
@@ -17,6 +18,7 @@ const fixture = (name: string) =>
   readFileSync(new URL(`../../test/fixtures/lookup/${name}`, import.meta.url), 'utf8');
 
 const PATTERN = '[auth:lower][year][shorttitle:lower]';
+const log = createLogger({ service: 'api-test', level: 'silent' });
 
 describe('identifiers', () => {
   it('normalises DOIs, arXiv ids and ISBNs from their usual spellings', () => {
@@ -153,27 +155,27 @@ describe('imports', () => {
     expect(entry.bibtex).toMatch(/^@article\{knuth1984literate,/);
   });
 
-  it('re-keys pasted BibTeX, or keeps its keys, and copies its @string macros', () => {
+  it('re-keys pasted BibTeX, or keeps its keys, and copies its @string macros', async () => {
     const pasted = `% exported
 @string{cj = {The Computer Journal}}
 @article{K84, author = {Knuth, Donald E.}, title = {Literate Programming}, journal = cj, year = 1984}
 @book{lamport, author = {Leslie Lamport}, title = {{LaTeX}: A Document Preparation System}, year = {1994}}
 `;
     const taken = new Set(['lamport']);
-    const entries = entriesFromBibtex(pasted, { pattern: PATTERN, taken });
+    const entries = await entriesFromBibtex(pasted, { pattern: PATTERN, taken }, log);
     expect(entries.map((entry) => entry.key)).toEqual(['knuth1984literate', 'lamport1994latex']);
     expect(entries[0]?.bibtex).toMatch(
       /^@string\{cj = \{The Computer Journal\}\}\n@article\{knuth1984literate,/,
     );
-    const kept = entriesFromBibtex(pasted, {
-      pattern: PATTERN,
-      taken: new Set(['lamport']),
-      keepKeys: true,
-    });
+    const kept = await entriesFromBibtex(
+      pasted,
+      { pattern: PATTERN, taken: new Set(['lamport']), keepKeys: true },
+      log,
+    );
     expect(kept.map((entry) => entry.key)).toEqual(['K84', 'lamporta']);
-    expect(() =>
-      entriesFromBibtex('nothing here', { pattern: PATTERN, taken: new Set() }),
-    ).toThrow();
+    await expect(
+      entriesFromBibtex('nothing here', { pattern: PATTERN, taken: new Set() }, log),
+    ).rejects.toThrow();
   });
 });
 

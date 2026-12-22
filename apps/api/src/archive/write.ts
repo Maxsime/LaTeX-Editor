@@ -1,4 +1,4 @@
-import type { Readable } from 'node:stream';
+import { Readable } from 'node:stream';
 import yazl from 'yazl';
 import type { MaterializedProject } from '../materialize.js';
 
@@ -33,5 +33,7 @@ export function writeArchive(
   }
   zip.end();
   // yazl's output is a PassThrough, typed loosely as a NodeJS.ReadableStream.
-  return zip.outputStream as Readable;
+  const { outputStream } = zip;
+  if (!(outputStream instanceof Readable)) throw new Error('unexpected yazl output stream');
+  return outputStream;
 }

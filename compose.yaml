@@ -36,7 +36,7 @@ services:
       retries: 20
 
   valkey:
-    image: valkey/valkey:8.1.10-alpine
+    image: valkey/valkey:8.1.11-alpine
     restart: unless-stopped
     security_opt: [no-new-privileges:true]
     # A password, so that no other container on the data network can read or
@@ -61,7 +61,7 @@ services:
 
   # S3-compatible object storage, replacing MinIO (see docs/decisions.md).
   storage:
-    image: chrislusf/seaweedfs:4.50
+    image: chrislusf/seaweedfs:4.54
     restart: unless-stopped
     security_opt: [no-new-privileges:true]
     command: ['server', '-s3', '-ip.bind=0.0.0.0']
@@ -280,7 +280,7 @@ services:
 
   # Optional: docker compose --profile monitoring up -d (docs/operations.md).
   prometheus:
-    image: prom/prometheus:v3.15.1
+    image: prom/prometheus:v3.16.0
     profiles: [monitoring]
     restart: unless-stopped
     security_opt: [no-new-privileges:true]

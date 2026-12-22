@@ -34,6 +34,8 @@ export const errorCodes = [
   'AI_ENDPOINT_FORBIDDEN',
   'AI_NO_TOOLS',
   'AI_AGENT_LIMIT',
+  'AI_TRUNCATED',
+  'AI_REFUSED',
   'UNKNOWN_CITATION',
   'QUOTA_STORAGE_EXCEEDED',
   'QUOTA_COMPILE_EXCEEDED',
@@ -106,6 +108,10 @@ const statusByCode: Record<ErrorCode, number> = {
   AI_NO_TOOLS: 422,
   // Only sent in the stream, once the work done so far has been submitted.
   AI_AGENT_LIMIT: 409,
+  // Only sent in the stream: the answer was cut short, nothing is proposed from it.
+  AI_TRUNCATED: 409,
+  // Only sent in the stream: the provider declined, nothing is proposed from a partial answer.
+  AI_REFUSED: 409,
   UNKNOWN_CITATION: 422,
   QUOTA_STORAGE_EXCEEDED: 413,
   QUOTA_COMPILE_EXCEEDED: 429,

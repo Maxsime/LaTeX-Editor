@@ -19,7 +19,7 @@ import { files } from '@galley/db';
 import { and, eq, isNotNull } from 'drizzle-orm';
 import type { FastifyInstance } from 'fastify';
 import { requireAuth } from '../auth/plugin.js';
-import { parseBibliography } from '../bibliography/parse.js';
+import { readBibliography } from '../bibliography/parse.js';
 import type { AppContext } from '../context.js';
 import { parse } from '../http/validate.js';
 import { readProjectTexts } from '../materialize.js';
@@ -72,7 +72,7 @@ export function editorRoutes(app: FastifyInstance, context: AppContext): void {
     const citations: ProjectIndexResponse['citations'] = [];
     for (const file of texts) {
       if (!file.path.toLowerCase().endsWith('.bib')) continue;
-      for (const entry of parseBibliography(file.text))
+      for (const entry of await readBibliography(file.text, request.log))
         citations.push({ ...entry, fileId: file.id });
     }
     for (const item of index.bibitems) {

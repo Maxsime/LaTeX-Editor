@@ -95,7 +95,7 @@ export function writingRoutes(app: FastifyInstance, context: AppContext): void {
             entries: [entryFromReference(await lookupIsbn(config, fetch, body.query), options)],
           };
         case 'bibtex':
-          return { entries: entriesFromBibtex(body.query, options) };
+          return { entries: await entriesFromBibtex(body.query, options, request.log) };
       }
     },
   );
@@ -174,7 +174,7 @@ export function writingRoutes(app: FastifyInstance, context: AppContext): void {
       const { project } = await loadProject(db, id, auth.user.id, 'reviewer');
       const credentials = await zoteroCredentials(auth.user.id);
       const text = await exportZotero(config.ZOTERO_URL, fetch, credentials, itemKeys);
-      return { entries: entriesFromBibtex(text, await keyOptions(project)) };
+      return { entries: await entriesFromBibtex(text, await keyOptions(project), request.log) };
     },
   );
 
