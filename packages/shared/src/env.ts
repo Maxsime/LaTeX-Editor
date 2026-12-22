@@ -201,17 +201,17 @@ export const apiEnv = z
   })
   .check(
     z.refine((env) => !env.OIDC_ISSUER || Boolean(env.OIDC_CLIENT_ID), {
-      message: 'OIDC_CLIENT_ID is required when OIDC_ISSUER is set',
+      error: 'OIDC_CLIENT_ID is required when OIDC_ISSUER is set',
       path: ['OIDC_CLIENT_ID'],
     }),
     z.refine((env) => !env.SMTP_URL || Boolean(env.SMTP_FROM), {
-      message: 'SMTP_FROM is required when SMTP_URL is set',
+      error: 'SMTP_FROM is required when SMTP_URL is set',
       path: ['SMTP_FROM'],
     }),
     z.refine(
       (env) => env.COLLAB_INTERNAL_URL === undefined || env.COLLAB_INTERNAL_TOKEN !== undefined,
       {
-        message: 'COLLAB_INTERNAL_TOKEN is required when COLLAB_INTERNAL_URL is set',
+        error: 'COLLAB_INTERNAL_TOKEN is required when COLLAB_INTERNAL_URL is set',
         path: ['COLLAB_INTERNAL_TOKEN'],
       },
     ),
