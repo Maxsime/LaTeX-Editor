@@ -1,7 +1,8 @@
 import { checkBibtex } from '@galley/latex-index';
 import { ApiError, type ImportedEntry } from '@galley/shared';
+import type { FastifyBaseLogger } from 'fastify';
 import { buildKey, freeKey } from './keys.js';
-import { parseBibliography } from './parse.js';
+import { NOT_REFERENCES, readBibliography } from './parse.js';
 import { type Reference, toBibtex } from './reference.js';
 
 /** How keys of imported entries are chosen. */
@@ -36,18 +37,19 @@ export function entryFromReference(reference: Reference, options: KeyOptions): I
   };
 }
 
-/** Entry types of a `.bib` file that are not references. */
-const NOT_REFERENCES = new Set(['comment', 'string', 'preamble']);
-
 /**
  * Splits pasted BibTeX (or a Zotero export) into its entries and gives each a
  * key from the project's motif, or keeps its own when asked and free. The
  * entries are kept as written otherwise; `@string` macros they use are copied
  * in front of the first one.
  */
-export function entriesFromBibtex(text: string, options: KeyOptions): ImportedEntry[] {
+export async function entriesFromBibtex(
+  text: string,
+  options: KeyOptions,
+  log: FastifyBaseLogger,
+): Promise<ImportedEntry[]> {
   const { entries } = checkBibtex(text);
-  const metadata = new Map(parseBibliography(text).map((entry) => [entry.key, entry]));
+  const metadata = new Map((await readBibliography(text, log)).map((entry) => [entry.key, entry]));
   const strings = [...text.matchAll(/^[ \t]*@string\s*[{(][^\n]*$/gim)].map((match) =>
     match[0].trim(),
   );
