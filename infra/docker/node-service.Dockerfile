@@ -26,12 +26,16 @@ COPY . .
 RUN --mount=type=cache,id=pnpm-store,target=/root/.local/share/pnpm/store \
     pnpm install --offline --frozen-lockfile --filter "@galley/${SERVICE}..."
 RUN pnpm --filter "@galley/${SERVICE}..." run build
-# Production dependencies only, resolved from the same lockfile.
+# Production dependencies only, resolved from the same lockfile. The store is a cache mount,
+# which Docker clears long before the layers: when `pnpm fetch` above comes from a cached
+# layer, the store can be empty, and what it lacks is downloaded again.
 FROM build AS prod-deps
 ARG SERVICE
 RUN --mount=type=cache,id=pnpm-store,target=/root/.local/share/pnpm/store \
+    --mount=type=secret,id=extra_ca_cert \
+    if [ -s /run/secrets/extra_ca_cert ]; then export NODE_EXTRA_CA_CERTS=/run/secrets/extra_ca_cert; fi; \
     rm -rf node_modules apps/*/node_modules packages/*/node_modules && \
-    pnpm install --prod --offline --frozen-lockfile --filter "@galley/${SERVICE}..."
+    pnpm install --prod --prefer-offline --frozen-lockfile --filter "@galley/${SERVICE}..."
 
 # Compiler worker: TeX Live with the worker beside it (SPEC §6.3).
 FROM ${NODE_GLIBC_IMAGE} AS node-glibc
