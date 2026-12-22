@@ -8,8 +8,8 @@ export interface FakeTurn {
   /** Answers with this status and a JSON error instead of a stream. */
   status?: number;
   usage?: { input: number; output: number; cached?: number };
-  /** The answer was cut short by the output limit. */
-  truncated?: boolean;
+  /** The answer stopped before its end: at the output limit, or declined by the provider. */
+  stopped?: 'output' | 'refusal';
 }
 
 /** A request the fake provider received, for assertions. */
@@ -73,7 +73,8 @@ function openAiStream(response: ServerResponse, turn: FakeTurn, model: string): 
     );
   }
   const finish = (turn.toolCalls ?? []).length > 0 ? 'tool_calls' : 'stop';
-  response.write(chunk({}, turn.truncated ? 'length' : finish));
+  const early = { output: 'length', refusal: 'content_filter' } as const;
+  response.write(chunk({}, turn.stopped === undefined ? finish : early[turn.stopped]));
   const usage = turn.usage ?? { input: 100, output: 20 };
   response.write(
     `data: ${JSON.stringify({
@@ -155,11 +156,14 @@ function anthropicStream(response: ServerResponse, turn: FakeTurn, model: string
   response.write(
     event('message_delta', {
       delta: {
-        stop_reason: turn.truncated
-          ? 'max_tokens'
-          : (turn.toolCalls ?? []).length > 0
-            ? 'tool_use'
-            : 'end_turn',
+        stop_reason:
+          turn.stopped === 'output'
+            ? 'max_tokens'
+            : turn.stopped === 'refusal'
+              ? 'refusal'
+              : (turn.toolCalls ?? []).length > 0
+                ? 'tool_use'
+                : 'end_turn',
         stop_sequence: null,
       },
       usage: { output_tokens: usage.output },

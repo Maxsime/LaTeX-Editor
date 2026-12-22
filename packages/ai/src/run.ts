@@ -51,6 +51,8 @@ export interface AssistantResult {
    * short by the output limit.
    */
   limit: 'steps' | 'tokens' | 'output' | null;
+  /** The provider declined to answer, possibly in the middle: `text` may be partial. */
+  refused: boolean;
 }
 
 export const DEFAULT_MAX_STEPS = 8;
@@ -197,5 +199,6 @@ export async function runAssistant(request: AssistantRequest): Promise<Assistant
     },
     promptId: prompt.id,
     limit,
+    refused: finishReason === 'content-filter',
   };
 }

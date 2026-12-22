@@ -24,12 +24,16 @@ describe('capabilitiesOf', () => {
 });
 
 describe('maxOutputTokensFor', () => {
-  it('leaves room for the thinking of recent Claude models only', () => {
+  it('leaves room for the thinking of the models that think', () => {
     expect(maxOutputTokensFor('anthropic', 'claude-opus-5-6', 4096)).toBe(28_096);
     expect(maxOutputTokensFor('anthropic', 'claude-haiku-5-5-20260901', 4096)).toBe(28_096);
     expect(maxOutputTokensFor('anthropic', 'claude-sonnet-4-5', 4096)).toBe(4096);
     expect(maxOutputTokensFor('anthropic', 'claude-3-5-sonnet-20241022', 4096)).toBe(4096);
     expect(maxOutputTokensFor('openai-compatible', 'claude-opus-5-6', 4096)).toBe(4096);
+    expect(maxOutputTokensFor('openai', 'gpt-5.2', 4096)).toBe(28_096);
+    expect(maxOutputTokensFor('openai', 'o3-mini', 4096)).toBe(28_096);
+    expect(maxOutputTokensFor('openai', 'gpt-4o', 4096)).toBe(4096);
+    expect(maxOutputTokensFor('mistral', 'mistral-large-latest', 4096)).toBe(4096);
   });
 });
 

@@ -74,6 +74,7 @@
     "AI_NO_TOOLS": "Agent mode needs a model that can call tools.",
     "AI_AGENT_LIMIT": "The agent reached its step or token limit. The work done so far is proposed above.",
     "AI_TRUNCATED": "The answer was cut short by the model's length limit. Select less text or narrow the request.",
+    "AI_REFUSED": "The provider declined this request. Rephrase it or choose another model.",
     "UNKNOWN_CITATION": "The proposal cites a key missing from the bibliography.",
     "QUOTA_STORAGE_EXCEEDED": "The project owner's storage space is full.",
     "QUOTA_COMPILE_EXCEEDED": "Your compilation time for this month is used up.",

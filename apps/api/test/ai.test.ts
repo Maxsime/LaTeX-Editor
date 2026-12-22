@@ -639,8 +639,11 @@ describe.skipIf(!dockerAvailable)('AI assistant', () => {
     expect(await textOf(mainId)).toBe(MAIN);
   });
 
-  it('proposes nothing from an answer cut short by the output limit', async () => {
-    script = () => ({ text: '```latex\nThe cat is', truncated: true });
+  it.each([
+    ['output', 'AI_TRUNCATED'],
+    ['refusal', 'AI_REFUSED'],
+  ] as const)('proposes nothing from an answer stopped early (%s)', async (stopped, code) => {
+    script = () => ({ text: '```latex\nThe cat is', stopped });
     const from = MAIN.indexOf('Le chat dort.');
     const events = eventsOf(
       await chat(alice, {
@@ -649,7 +652,7 @@ describe.skipIf(!dockerAvailable)('AI assistant', () => {
         context: { fileId: mainId, selection: { from, to: from + 'Le chat dort.'.length } },
       }),
     );
-    expect(events).toContainEqual({ type: 'error', code: 'AI_TRUNCATED' });
+    expect(events.filter((event) => event.type === 'error')).toEqual([{ type: 'error', code }]);
     expect(events.some((event) => event.type === 'changeset')).toBe(false);
     expect(events.some((event) => event.type === 'usage')).toBe(true);
   });

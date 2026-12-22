@@ -123,16 +123,23 @@ describe.each(['openai', 'anthropic'] as const)('runAssistant over %s', (protoco
     expect(free.result).toMatchObject({ limit: null, text: 'Fini.' });
   });
 
-  it('reports an answer cut short by the output limit', async () => {
-    const setup = await setUp(protocol, [{ text: 'Le texte s', truncated: true }]);
-    const result = await runAssistant({
-      ...setup,
-      mode: 'inline',
-      context: { stable: '', variable: '' },
-      messages: [{ role: 'user', text: 'Traduis.' }],
-      onEvent: () => undefined,
+  it('reports an answer that stopped before its end', async () => {
+    const ask = async (stopped: 'output' | 'refusal') => {
+      const setup = await setUp(protocol, [{ text: 'Le texte s', stopped }]);
+      return runAssistant({
+        ...setup,
+        mode: 'inline',
+        context: { stable: '', variable: '' },
+        messages: [{ role: 'user', text: 'Traduis.' }],
+        onEvent: () => undefined,
+      });
+    };
+    expect(await ask('output')).toMatchObject({ limit: 'output', refused: false });
+    expect(await ask('refusal')).toMatchObject({
+      limit: null,
+      refused: true,
+      text: 'Le texte s',
     });
-    expect(result).toMatchObject({ limit: 'output', text: 'Le texte s' });
   });
 
   it('hands refusals back to the model and reports them', async () => {
