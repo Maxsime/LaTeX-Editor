@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { LineIndex, readGroup, scanCommands } from './scanner.js';
+import { GroupReader, LineIndex, readGroup, scanCommands } from './scanner.js';
 import { extractStructure, plainTitle } from './structure.js';
 
 describe('scanner', () => {
@@ -36,6 +36,14 @@ describe('scanner', () => {
     expect(readGroup('{unclosed', 0)).toBeNull();
     expect(readGroup('x', 0)).toBeNull();
     expect(readGroup('{a % }\n}', 0)?.content).toBe('a % }\n');
+  });
+
+  it('stops reading groups once a file has cost ten times its size', () => {
+    const text = `${'{'.repeat(97)}{a}`;
+    expect(new GroupReader(text).group(97)?.content).toBe('a');
+    const reader = new GroupReader(text);
+    for (let read = 0; read < 10; read += 1) expect(reader.group(0)).toBeNull();
+    expect(reader.group(97)).toBeNull();
   });
 
   it('maps offsets to lines', () => {
@@ -162,6 +170,24 @@ describe('extractStructure', () => {
     expect(labels).toHaveLength(1700);
     expect(performance.now() - started).toBeLessThan(500);
   });
+
+  it.each([
+    ['headings never closed', '\\section{'],
+    ['options never closed', '\\lstinline['],
+    ['inline verbatim on one line', '\\verb|'],
+    ['groups hidden from each other', '\\verb|%|\\label{\n'],
+    ['nested headings', '\\section{', '}'],
+    ['labels in one title', '\\label{', '', '\\section{', '}'],
+  ])(
+    'reads a hostile megabyte in a few seconds: %s',
+    (_case, open, close = '', before = '', after = '') => {
+      const count = Math.floor(1_000_000 / (open.length + close.length));
+      const started = performance.now();
+      extractStructure(before + open.repeat(count) + close.repeat(count) + after);
+      // About 0.2 s; minutes before the characters read were counted.
+      expect(performance.now() - started).toBeLessThan(5000);
+    },
+  );
 });
 
 describe('plainTitle', () => {

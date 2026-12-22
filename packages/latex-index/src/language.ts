@@ -1,4 +1,4 @@
-import { readGroup, scanCommands, skipOptionals } from './scanner.js';
+import { GroupReader, scanCommands } from './scanner.js';
 
 /** Babel and polyglossia language names, as LanguageTool codes. */
 const LANGUAGES: Readonly<Record<string, string>> = {
@@ -63,28 +63,29 @@ function babelMain(options: readonly string[]): string | null {
  * Returns null when the source does not say.
  */
 export function detectLanguage(source: string): string | null {
+  const reader = new GroupReader(source);
   let classOptions: string[] = [];
   let babel: string | null = null;
   let polyglossia: string | null = null;
   for (const token of scanCommands(source)) {
     if (token.name === 'documentclass' || token.name === 'usepackage') {
-      const { end, optionals } = skipOptionals(source, token.end);
+      const { end, optionals } = reader.optionals(token.end);
       const options = splitOptions(optionals.join(','));
-      const packages = readGroup(source, end);
+      const packages = reader.group(end);
       if (token.name === 'documentclass') {
         classOptions = options;
       } else if (packages !== null && splitOptions(packages.content).includes('babel')) {
         babel = babelMain([...classOptions, ...options]);
       }
     } else if (token.name === 'setdefaultlanguage' || token.name === 'setmainlanguage') {
-      const { end, optionals } = skipOptionals(source, token.end);
-      const name = readGroup(source, end)?.content.trim();
+      const { end, optionals } = reader.optionals(token.end);
+      const name = reader.group(end)?.content.trim();
       if (name === undefined) continue;
       const variant = /variant\s*=\s*(\w+)/.exec(optionals.join(','))?.[1];
       if (name === 'english' && (variant === 'british' || variant === 'uk')) polyglossia = 'en-GB';
       else polyglossia = LANGUAGES[name] ?? polyglossia;
     } else if (token.name === 'begin') {
-      if (readGroup(source, token.end)?.content === 'document') break;
+      if (reader.group(token.end)?.content === 'document') break;
     }
   }
   return polyglossia ?? babel;
@@ -100,6 +101,7 @@ const CLASS_PACKAGES: Readonly<Record<string, readonly string[]>> = {
 
 /** Packages loaded by a source file with `\usepackage` or `\RequirePackage`, and by its class. */
 export function loadedPackages(source: string): string[] {
+  const reader = new GroupReader(source);
   const loaded = new Set<string>();
   for (const token of scanCommands(source)) {
     if (
@@ -109,8 +111,8 @@ export function loadedPackages(source: string): string[] {
     ) {
       continue;
     }
-    const { end } = skipOptionals(source, token.end);
-    const names = splitOptions(readGroup(source, end)?.content ?? '');
+    const { end } = reader.optionals(token.end);
+    const names = splitOptions(reader.group(end)?.content ?? '');
     for (const name of names) {
       if (token.name === 'documentclass') {
         for (const implied of CLASS_PACKAGES[name] ?? []) loaded.add(implied);
