@@ -45,6 +45,23 @@ const RULES: CapabilityRule[] = [
   },
 ];
 
+/** Claude models from version 5 on always think before they answer. */
+const THINKING_CLAUDE = /^claude-[a-z]+-(\d+)(?!\d)/;
+
+/**
+ * Cap on the output of one model call. `answerTokens` is what the answer needs;
+ * for a model that always thinks, its thinking counts in the same limit and may
+ * use it up before the first word, so the cap leaves room for both.
+ */
+export function maxOutputTokensFor(
+  provider: AiProvider,
+  model: string,
+  answerTokens: number,
+): number {
+  const major = Number(THINKING_CLAUDE.exec(model)?.[1] ?? 0);
+  return provider === 'anthropic' && major >= 5 ? answerTokens + 24_000 : answerTokens;
+}
+
 /**
  * Capabilities of a model (SPEC §6.8), from a table of known families, then
  * the instance's overrides, then prudent defaults.

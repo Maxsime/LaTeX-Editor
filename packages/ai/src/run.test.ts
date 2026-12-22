@@ -123,6 +123,18 @@ describe.each(['openai', 'anthropic'] as const)('runAssistant over %s', (protoco
     expect(free.result).toMatchObject({ limit: null, text: 'Fini.' });
   });
 
+  it('reports an answer cut short by the output limit', async () => {
+    const setup = await setUp(protocol, [{ text: 'Le texte s', truncated: true }]);
+    const result = await runAssistant({
+      ...setup,
+      mode: 'inline',
+      context: { stable: '', variable: '' },
+      messages: [{ role: 'user', text: 'Traduis.' }],
+      onEvent: () => undefined,
+    });
+    expect(result).toMatchObject({ limit: 'output', text: 'Le texte s' });
+  });
+
   it('hands refusals back to the model and reports them', async () => {
     const { fake, ...setup } = await setUp(protocol, [
       { toolCalls: [{ name: 'fetch_bibtex', input: { doi: '10.1/x', isbn: '123' } }] },

@@ -7,6 +7,7 @@ import {
   generatedCode,
   inlineReplacement,
   loggableProviderError,
+  maxOutputTokensFor,
   type ProjectSummary,
   runAssistant,
   standaloneDocument,
@@ -40,7 +41,7 @@ import { compileSnippet } from './snippets.js';
 import { type AiStore, newId } from './store.js';
 
 /** Longest a request may run, model calls and tools included. */
-const REQUEST_TIMEOUT_MS = 120_000;
+const REQUEST_TIMEOUT_MS = 240_000;
 /** An agent reads, edits and compiles over many steps. */
 const AGENT_TIMEOUT_MS = 600_000;
 
@@ -295,7 +296,11 @@ export async function runChat(options: ChatOptions): Promise<void> {
       image: body.image,
       tools: names.length === 0 ? undefined : { host, names },
       abortSignal: signal,
-      maxOutputTokens: body.mode === 'chat' || body.mode === 'fix' ? 4096 : 8192,
+      maxOutputTokens: maxOutputTokensFor(
+        model.config.provider,
+        model.config.model,
+        body.mode === 'chat' || body.mode === 'fix' ? 4096 : 8192,
+      ),
       ...(agent
         ? {
             maxSteps: AGENT_MAX_STEPS,
@@ -331,7 +336,11 @@ export async function runChat(options: ChatOptions): Promise<void> {
     send({ type: 'error', code: 'AI_AGENT_LIMIT' });
   }
 
-  if (body.mode === 'inline' && current !== undefined && selection !== undefined) {
+  // A replacement or a snippet cut in the middle would drop the user's text or not compile.
+  const truncated = result.limit === 'output';
+  if (truncated && draft === undefined) send({ type: 'error', code: 'AI_TRUNCATED' });
+
+  if (!truncated && body.mode === 'inline' && current !== undefined && selection !== undefined) {
     const replacement = inlineReplacement(result.text);
     if (replacement === null) {
       send({ type: 'error', code: 'AI_BAD_RESPONSE' });
@@ -364,7 +373,7 @@ export async function runChat(options: ChatOptions): Promise<void> {
     }
   }
 
-  if (body.mode === 'generate' || body.mode === 'image') {
+  if (!truncated && (body.mode === 'generate' || body.mode === 'image')) {
     const generated = generatedCode(result.text);
     if (generated === null) {
       send({ type: 'error', code: 'AI_BAD_RESPONSE' });

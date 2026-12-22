@@ -639,6 +639,21 @@ describe.skipIf(!dockerAvailable)('AI assistant', () => {
     expect(await textOf(mainId)).toBe(MAIN);
   });
 
+  it('proposes nothing from an answer cut short by the output limit', async () => {
+    script = () => ({ text: '```latex\nThe cat is', truncated: true });
+    const from = MAIN.indexOf('Le chat dort.');
+    const events = eventsOf(
+      await chat(alice, {
+        mode: 'inline',
+        messages: [{ role: 'user', text: 'Traduis en anglais.' }],
+        context: { fileId: mainId, selection: { from, to: from + 'Le chat dort.'.length } },
+      }),
+    );
+    expect(events).toContainEqual({ type: 'error', code: 'AI_TRUNCATED' });
+    expect(events.some((event) => event.type === 'changeset')).toBe(false);
+    expect(events.some((event) => event.type === 'usage')).toBe(true);
+  });
+
   it('generates code with a compiled preview only its author can open', async () => {
     script = () => ({
       text: '```latex-preamble\n\\usepackage{booktabs}\n```\n```latex\n\\begin{tabular}{ll}\\toprule a & b\\\\\\bottomrule\\end{tabular}\n```',

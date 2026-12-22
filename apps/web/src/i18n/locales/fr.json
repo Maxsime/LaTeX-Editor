@@ -73,6 +73,7 @@
     "AI_ENDPOINT_FORBIDDEN": "Adresse de fournisseur personnalisée non autorisée sur cette instance.",
     "AI_NO_TOOLS": "Le mode agent demande un modèle capable d'appeler des outils.",
     "AI_AGENT_LIMIT": "L'agent a atteint sa limite d'étapes ou de jetons. Le travail fait jusque-là vous est proposé ci-dessus.",
+    "AI_TRUNCATED": "La réponse a été coupée par la limite de longueur du modèle. Réduisez la sélection ou précisez la demande.",
     "UNKNOWN_CITATION": "La proposition cite une clé absente de la bibliographie.",
     "QUOTA_STORAGE_EXCEEDED": "L'espace de stockage du propriétaire du projet est plein.",
     "QUOTA_COMPILE_EXCEEDED": "Votre temps de compilation du mois est épuisé.",
