@@ -1,5 +1,5 @@
 import { expect, test } from '@playwright/test';
-import { compileStatus, editor, importZip, pdfShown } from '../editing.js';
+import { compileStatus, editor, importZip, pdfShown, withBubble } from '../editing.js';
 import { createAccount, signIn, storedZip } from '../instance.js';
 
 const document = [
@@ -128,28 +128,22 @@ test.describe('workspace layout', () => {
       .locator('.cm-editor:visible .cm-lintRange-error')
       .filter({ hasText: '\\commandeinconnue' })
       .first();
-    const tooltip = page.locator('.cm-tooltip-lint');
-    // CodeMirror closes the bubble when new diagnostics arrive, as those of
-    // LanguageTool may at any moment, and reopens it when the pointer moves:
-    // each attempt hovers again and checks everything.
-    await expect(async () => {
-      await page.mouse.move(0, 0);
-      await range.hover();
+    await withBubble(page, range, async (bubble) => {
       // The bubble says how to fix the error, as the log does.
-      await expect(tooltip).toContainText('La commande \\commandeinconnue n’existe pas', {
+      await expect(bubble).toContainText('La commande \\commandeinconnue n’existe pas', {
         timeout: 2_000,
       });
 
-      const bubble = await tooltip.boundingBox({ timeout: 2_000 });
+      const box = await bubble.boundingBox({ timeout: 2_000 });
       const pane = await page.getByRole('region', { name: 'Compilation et aperçu' }).boundingBox();
-      if (bubble === null || pane === null) throw new Error('bubble or PDF pane not laid out');
-      expect(bubble.x + bubble.width).toBeGreaterThan(pane.x + 20);
+      if (box === null || pane === null) throw new Error('bubble or PDF pane not laid out');
+      expect(box.x + box.width).toBeGreaterThan(pane.x + 20);
       // Where the bubble covers the PDF pane, the bubble is what shows.
       const onTop = await page.evaluate(
         ({ x, y }) => window.document.elementFromPoint(x, y)?.closest('.cm-tooltip') !== null,
-        { x: Math.max(pane.x + 10, bubble.x + 10), y: bubble.y + bubble.height / 2 },
+        { x: Math.max(pane.x + 10, box.x + 10), y: box.y + box.height / 2 },
       );
       expect(onTop).toBe(true);
-    }).toPass({ timeout: 20_000 });
+    });
   });
 });
