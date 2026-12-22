@@ -55,6 +55,26 @@ export async function pdfShown(page: Page): Promise<string> {
   return (await viewer.getAttribute('data-url')) ?? '';
 }
 
+/**
+ * Hovers a marked range of the editor, then checks or uses its bubble.
+ *
+ * CodeMirror closes the bubble when new diagnostics arrive, as those of a
+ * compilation or of LanguageTool may at any moment, and reopens it only when
+ * the pointer moves. An attempt cut short that way starts again from the hover:
+ * the actions of `use` need a short timeout of their own.
+ */
+export async function withBubble(
+  page: Page,
+  range: Locator,
+  use: (bubble: Locator) => Promise<void>,
+): Promise<void> {
+  await expect(async () => {
+    await page.mouse.move(0, 0);
+    await range.hover();
+    await use(page.locator('.cm-tooltip-lint'));
+  }).toPass({ timeout: 20_000 });
+}
+
 export async function compileStatus(page: Page, status: string, timeout = 60_000): Promise<void> {
   await expect(page.getByTestId('compile-status')).toHaveAttribute('data-status', status, {
     timeout,

@@ -1,5 +1,13 @@
 import { expect, type Page, test } from '@playwright/test';
-import { compileStatus, createProject, editor, open, synced, upload } from '../editing.js';
+import {
+  compileStatus,
+  createProject,
+  editor,
+  open,
+  synced,
+  upload,
+  withBubble,
+} from '../editing.js';
 import { createAccount, signIn } from '../instance.js';
 
 async function setMainFile(page: Page, name: string): Promise<void> {
@@ -90,12 +98,14 @@ test.describe('writing tools', () => {
     await expect(mistake).toBeVisible({ timeout: 90_000 });
     // The LaTeX markup itself is never underlined.
     await expect(page.locator('.cm-editor:visible [class*="cm-spell-"]')).toHaveCount(1);
-    await mistake.hover();
-    // LanguageTool's first proposal; its list depends on its dictionary version.
-    const replacement = page.getByRole('button', { name: /^Action: / }).first();
-    const word = (await replacement.textContent()) ?? '';
-    expect(word).not.toBe('');
-    await replacement.click();
+    let word = '';
+    await withBubble(page, mistake, async (bubble) => {
+      // LanguageTool's first proposal; its list depends on its dictionary version.
+      const replacement = bubble.getByRole('button', { name: /^Action: / }).first();
+      word = (await replacement.textContent({ timeout: 2_000 })) ?? '';
+      expect(word).not.toBe('');
+      await replacement.click({ timeout: 2_000 });
+    });
     await expect(editor(page)).toContainText(`Il ${word} beau`);
     await expect(mistake).toHaveCount(0);
   });
@@ -112,19 +122,16 @@ test.describe('writing tools', () => {
     await compileStatus(page, 'success');
     const marker = page.locator('.cm-editor:visible .cm-lint-marker-info');
     await expect(marker).toHaveCount(1);
-    // Hovers the underlined range itself, and again if the tooltip missed the
-    // first pass: on a loaded machine the editor can still be laying out the
-    // line when the pointer arrives.
-    const range = page.locator('.cm-editor:visible .cm-lintRange-info');
-    await expect(async () => {
-      await page.mouse.move(0, 0);
-      await range.hover();
-      await expect(page.getByText('chktex 2')).toBeVisible({ timeout: 2_000 });
-    }).toPass({ timeout: 20_000 });
     const saved = page.waitForResponse(
       (response) => response.request().method() === 'PATCH' && response.ok(),
     );
-    await page.getByRole('button', { name: 'Désactiver cette règle' }).click();
+    const range = page.locator('.cm-editor:visible .cm-lintRange-info');
+    await withBubble(page, range, async (bubble) => {
+      await expect(bubble.getByText('chktex 2')).toBeVisible({ timeout: 2_000 });
+      await bubble
+        .getByRole('button', { name: 'Désactiver cette règle' })
+        .click({ timeout: 2_000 });
+    });
     await saved;
     await expect(marker).toHaveCount(0);
   });
