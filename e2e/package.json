@@ -10,9 +10,9 @@
     "typecheck": "tsc --noEmit"
   },
   "devDependencies": {
-    "@playwright/test": "1.65.2",
+    "@playwright/test": "1.66.1",
     "@types/yauzl": "3.4.0",
-    "oauth2-mock-server": "9.3.0",
+    "oauth2-mock-server": "9.5.0",
     "yauzl": "3.4.0",
     "yjs": "13.6.33"
   }
