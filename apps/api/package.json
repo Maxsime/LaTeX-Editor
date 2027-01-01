@@ -28,7 +28,7 @@
     "@galley/review": "workspace:*",
     "@galley/shared": "workspace:*",
     "@node-rs/argon2": "2.2.2",
-    "@retorquere/bibtex-parser": "14.0.8",
+    "@retorquere/bibtex-parser": "16.0.1",
     "bullmq": "6.7.13",
     "diff": "9.0.0",
     "drizzle-orm": "0.45.4",

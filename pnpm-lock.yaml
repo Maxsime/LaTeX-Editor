@@ -78,8 +78,8 @@ importers:
         specifier: 2.2.2
         version: 2.2.2
       '@retorquere/bibtex-parser':
-        specifier: 14.0.8
-        version: 14.0.8
+        specifier: 16.0.1
+        version: 16.0.1
       bullmq:
         specifier: 6.7.13
         version: 6.7.13(ioredis@5.11.1)
@@ -2207,8 +2207,8 @@ packages:
       '@codemirror/state': 6.x.x
       '@codemirror/view': 6.x.x
 
-  '@retorquere/bibtex-parser@14.0.8':
-    resolution: {integrity: sha512-1w7Q8V/fJ8xCFhttpO7wQByjipsAwSNzAK+Pm5+gXWIHLxQ9D/ULP/WcR9OJeHKiWxqOHVUprPIwOlrzS1NKuA==}
+  '@retorquere/bibtex-parser@16.0.1':
+    resolution: {integrity: sha512-bFEYvaWAcafzX39p9t644A3udDcvQKWl/QBM/+eRSWb20eJDHvCKg/TaCbLXbzCw0JcECYdOO6QRwV0jQ12vBg==}
 
   '@rolldown/binding-android-arm-eabi@1.4.0':
     resolution: {integrity: sha512-XvouOmCwiV6erLhn4u3gtzT3RE/tXmtG+0HS4r7t1sbUmSLzK4ZUsi8/dexfb/jGEgmjdh+9vWjsOz6pjpHw0Q==}
@@ -6153,7 +6153,7 @@ snapshots:
       '@codemirror/view': 6.44.2
       '@replit/codemirror-vim-core': 0.1.0
 
-  '@retorquere/bibtex-parser@14.0.8': {}
+  '@retorquere/bibtex-parser@16.0.1': {}
 
   '@rolldown/binding-android-arm-eabi@1.4.0':
     optional: true
